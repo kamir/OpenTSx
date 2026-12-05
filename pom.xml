@@ -58,7 +58,7 @@
         <log4j2.version>2.26.1</log4j2.version>
         <!-- Apache Wayang: Track A of docs/datamodel-2026/20-WAYANG-TS-OPERATORS.md; cloud storage and its log4j binding excluded (D-T9) -->
         <wayang.version>1.1.1</wayang.version>
-        <junit.jupiter.version>5.14.4</junit.jupiter.version>
+        <junit.jupiter.version>5.14.5</junit.jupiter.version>
 
         <jcuda.jcudaVersion>0.8.0</jcuda.jcudaVersion>
 
@@ -372,7 +372,7 @@
                 <plugin>
                     <groupId>org.codehaus.mojo</groupId>
                     <artifactId>exec-maven-plugin</artifactId>
-                    <version>3.7.0</version>
+                    <version>3.8.0</version>
                     <configuration>
                         <classpathScope>runtime</classpathScope>
                     </configuration>
@@ -444,7 +444,7 @@
                     <plugin>
                         <groupId>org.codehaus.mojo</groupId>
                         <artifactId>exec-maven-plugin</artifactId>
-                        <version>3.7.0</version>
+                        <version>3.8.0</version>
                         <inherited>false</inherited>
                         <executions>
                             <execution>
