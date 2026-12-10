@@ -20,6 +20,7 @@ LOCAL = ROOT / "deploy/local-cp"
 BUILD = LOCAL / ".build"
 PYTHON_EXCLUDES = ("__pycache__", "*.egg-info", "build", "dist", ".pytest_cache")
 FRONTEND_EXCLUDES = ("node_modules", "dist", "coverage", ".vite", "*.tsbuildinfo")
+PLATFORMS = ("linux/amd64", "linux/arm64")
 
 
 def run(command, **kwargs):
@@ -237,46 +238,55 @@ def cache_stage(kind, key, stage, produce, paths, check):
 
 def lock(settings):
     BUILD.mkdir(exist_ok=True)
-    wheels = BUILD / "locked-wheels"
-    if wheels.exists():
-        shutil.rmtree(wheels)
-    wheels.mkdir()
-    run(
-        docker(
-            settings,
-            "--mount",
-            f"type=bind,source={ROOT},target=/source,readonly",
-            "--mount",
-            f"type=bind,source={wheels},target=/wheels",
-            settings["python_image"],
-            "python",
-            "-m",
-            "pip",
-            "download",
-            "--only-binary=:all:",
-            "--dest",
-            "/wheels",
-            "-r",
-            "/source/deploy/local-cp/requirements.in",
+    locked = BUILD / "locked-wheels"
+    if locked.exists():
+        shutil.rmtree(locked)
+    hashes = {}
+    for platform in PLATFORMS:
+        wheels = locked / platform.replace("/", "-")
+        wheels.mkdir(parents=True)
+        run(
+            docker(
+                {**settings, "platform": platform},
+                "--mount",
+                f"type=bind,source={ROOT},target=/source,readonly",
+                "--mount",
+                f"type=bind,source={wheels},target=/wheels",
+                settings["python_image"],
+                "python",
+                "-m",
+                "pip",
+                "download",
+                "--only-binary=:all:",
+                "--dest",
+                "/wheels",
+                "-r",
+                "/source/deploy/local-cp/requirements.in",
+            )
         )
-    )
-    entries = []
-    for wheel in wheels.glob("*.whl"):
-        with zipfile.ZipFile(wheel) as archive:
-            metadata = BytesParser().parsebytes(
-                archive.read(
-                    next(
-                        name
-                        for name in archive.namelist()
-                        if name.endswith(".dist-info/METADATA")
+        for wheel in wheels.glob("*.whl"):
+            with zipfile.ZipFile(wheel) as archive:
+                metadata = BytesParser().parsebytes(
+                    archive.read(
+                        next(
+                            name
+                            for name in archive.namelist()
+                            if name.endswith(".dist-info/METADATA")
+                        )
                     )
                 )
+            hashes.setdefault(f"{metadata['Name']}=={metadata['Version']}", set()).add(
+                hashlib.sha256(wheel.read_bytes()).hexdigest()
             )
-        entries.append(
-            f"{metadata['Name']}=={metadata['Version']} --hash=sha256:{hashlib.sha256(wheel.read_bytes()).hexdigest()}"
-        )
     (LOCAL / "requirements.lock").write_text(
-        "\n".join(sorted(entries, key=str.lower)) + "\n"
+        "".join(
+            requirement
+            + "".join(
+                f" --hash=sha256:{value}" for value in sorted(hashes[requirement])
+            )
+            + "\n"
+            for requirement in sorted(hashes, key=str.lower)
+        )
     )
 
 
@@ -427,6 +437,7 @@ def build(settings, profile="connected"):
         stage.rename(bundle)
     env = {
         "OPENTSX_BUNDLE": str(bundle),
+        "OPENTSX_PLATFORM": settings["platform"],
         "OPENTSX_PYTHON_IMAGE": settings["python_image"],
         "OPENTSX_WORKBENCH_PORT": settings["port"],
     }
@@ -484,12 +495,15 @@ def main(argv=None):
     parser.add_argument(
         "--profile", choices=("connected", "finite"), default="connected"
     )
+    parser.add_argument("--platform", choices=PLATFORMS)
     args = parser.parse_args(argv)
     if args.profile == "finite" and (
         args.command == "seed" or args.command.startswith("demo-")
     ):
         parser.error(f"finite profile does not support {args.command}")
     settings = json.loads((LOCAL / "settings.json").read_text())
+    if args.platform:
+        settings["platform"] = args.platform
     env_file = BUILD / (
         "compose.finite.env" if args.profile == "finite" else "compose.env"
     )

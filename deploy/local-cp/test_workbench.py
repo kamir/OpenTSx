@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 from unittest.mock import patch
+import zipfile
 
 
 def builder():
@@ -383,6 +384,114 @@ class WorkbenchTests(unittest.TestCase):
             api.main(["build", "--profile", "finite"])
         build.assert_called_once_with(settings, "finite")
 
+    def test_platform_option_selects_the_build_platform(self):
+        api = builder()
+        settings = json.loads((api.LOCAL / "settings.json").read_text())
+        self.assertIn(settings["platform"], api.PLATFORMS)
+        with patch.object(api, "build") as build:
+            api.main(["build", "--profile", "finite", "--platform", "linux/amd64"])
+        build.assert_called_once_with({**settings, "platform": "linux/amd64"}, "finite")
+        errors = StringIO()
+        with patch.object(api, "build") as build, redirect_stderr(errors):
+            with self.assertRaises(SystemExit) as error:
+                api.main(["build", "--platform", "linux/riscv64"])
+        self.assertEqual(error.exception.code, 2)
+        build.assert_not_called()
+
+    def test_compose_services_run_on_the_built_platform(self):
+        api = builder()
+        for name, services in (("compose.yaml", 2), ("compose.finite.yaml", 1)):
+            text = (api.LOCAL / name).read_text()
+            with self.subTest(name=name):
+                self.assertEqual(
+                    text.count(
+                        "platform: ${OPENTSX_PLATFORM:?run the build command first}"
+                    ),
+                    services,
+                )
+                self.assertEqual(text.count("platform:"), services)
+
+    def test_installed_runtime_is_keyed_by_machine_architecture(self):
+        self.assertIn(
+            'runtime="/runtime/$(uname -m)-$lock_hash"\n',
+            (builder().LOCAL / "entrypoint.sh").read_text(),
+        )
+
+    def test_lock_records_the_wheel_hashes_of_every_platform(self):
+        api = builder()
+        local = self.root / "local"
+        local.mkdir()
+        payloads = {
+            "linux/amd64": {
+                "native-1.0-cp312-x86_64.whl": "amd64",
+                "Pure-2.0.whl": "any",
+            },
+            "linux/arm64": {
+                "native-1.0-cp312-aarch64.whl": "arm64",
+                "Pure-2.0.whl": "any",
+            },
+        }
+        platforms = []
+
+        def run(command):
+            platform = command[command.index("--platform") + 1]
+            platforms.append(platform)
+            mount = next(
+                value for value in command if value.endswith(",target=/wheels")
+            )
+            wheels = Path(mount.removeprefix("type=bind,source=").rsplit(",", 1)[0])
+            for name, payload in payloads[platform].items():
+                distribution, version = name.removesuffix(".whl").split("-")[:2]
+                with zipfile.ZipFile(wheels / name, "w") as archive:
+                    for member, content in (
+                        (
+                            f"{distribution}-{version}.dist-info/METADATA",
+                            f"Name: {distribution}\nVersion: {version}\n",
+                        ),
+                        ("payload", payload),
+                    ):
+                        archive.writestr(
+                            zipfile.ZipInfo(member, (1980, 1, 1, 0, 0, 0)), content
+                        )
+
+        with (
+            patch.object(api, "BUILD", self.root / "build"),
+            patch.object(api, "LOCAL", local),
+            patch.object(api, "run", side_effect=run),
+        ):
+            api.lock({"python_image": "python-fixture", "platform": "linux/arm64"})
+        self.assertEqual(platforms, list(api.PLATFORMS))
+
+        def digest(platform, name):
+            wheel = (
+                self.root / "build/locked-wheels" / platform.replace("/", "-") / name
+            )
+            return api.hashlib.sha256(wheel.read_bytes()).hexdigest()
+
+        native = sorted(
+            (
+                digest("linux/amd64", "native-1.0-cp312-x86_64.whl"),
+                digest("linux/arm64", "native-1.0-cp312-aarch64.whl"),
+            )
+        )
+        self.assertNotEqual(native[0], native[1])
+        self.assertEqual(
+            (local / "requirements.lock").read_text(),
+            f"native==1.0 --hash=sha256:{native[0]} --hash=sha256:{native[1]}\n"
+            f"Pure==2.0 --hash=sha256:{digest('linux/amd64', 'Pure-2.0.whl')}\n",
+        )
+
+    def test_locked_platform_wheels_carry_one_hash_per_platform(self):
+        api = builder()
+        hashes = {
+            line.split("==")[0]: line.count(" --hash=sha256:")
+            for line in (api.LOCAL / "requirements.lock").read_text().splitlines()
+        }
+        for name in ("numpy", "pandas", "scipy", "statsmodels"):
+            with self.subTest(name=name):
+                self.assertEqual(hashes[name], len(api.PLATFORMS))
+        self.assertEqual(hashes["six"], 1)
+
     def test_finite_profile_rejects_seed_commands_before_docker(self):
         api = builder()
         for command in (
@@ -455,8 +564,14 @@ class WorkbenchTests(unittest.TestCase):
         )
         self.assertEqual(
             set(env),
-            {"OPENTSX_BUNDLE", "OPENTSX_PYTHON_IMAGE", "OPENTSX_WORKBENCH_PORT"},
+            {
+                "OPENTSX_BUNDLE",
+                "OPENTSX_PLATFORM",
+                "OPENTSX_PYTHON_IMAGE",
+                "OPENTSX_WORKBENCH_PORT",
+            },
         )
+        self.assertEqual(env["OPENTSX_PLATFORM"], "linux/arm64")
         self.assertEqual(env["OPENTSX_PYTHON_IMAGE"], "python-fixture")
         self.assertEqual(env["OPENTSX_WORKBENCH_PORT"], "18081")
         self.assertEqual(connected.read_text(), "CONNECTED_SELECTION=preserved\n")

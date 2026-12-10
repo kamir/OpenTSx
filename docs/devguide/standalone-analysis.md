@@ -2,11 +2,14 @@
 
 Run and record the Workbench and finite numerical service in one isolated
 Compose service, verified with OpenTSx Python 1.0.0.
-The pinned package targets `linux/arm64`; these commands use Docker 29.3.0 and
-Compose 5.1.0.
+The pinned package targets `linux/arm64` by default; these commands use Docker
+29.3.0 and Compose 5.1.0. On an x86-64 host add `--platform linux/amd64` to
+`build` and `test`. `build`, `test` and `up` were run for `linux/amd64` on an
+x86-64 Linux host with Docker 29.9.3 and Compose 5.7.1. The browser acceptance
+was not run on x86-64.
 
-You need Git, host Python 3.10 or newer, Docker with `linux/arm64` support and
-Compose with `up --wait`. Build registries and pinned images must be reachable
+You need Git, host Python 3.10 or newer, Docker that runs the selected platform
+and Compose with `up --wait`. Build registries and pinned images must be reachable
 or cached. Host Node and scientific Python packages are unnecessary for the
 build and ordinary startup. The profile uses its own network and requires no
 existing CP cluster, Kafka bootstrap or MLflow service.
@@ -27,6 +30,13 @@ The existing `port` in `deploy/local-cp/settings.json` supplies the default.
 This guide uses the existing `OPENTSX_WORKBENCH_PORT` override to publish on
 18083. The launcher reports the actual Docker binding after startup.
 
+The existing `platform` in `deploy/local-cp/settings.json` supplies the default
+platform. `--platform` overrides it for one `build` or `test`. The build writes
+the platform into the generated env file. `up`, `status`, `logs` and `down`
+read it from there. `requirements.lock` holds the wheel hashes of both
+platforms. `lock` downloads the wheels of both platforms and needs a Docker
+engine that runs both.
+
 The build reuses the pinned Python and Node images, downloads hash-locked
 wheels, builds the Python wheel and frontend, and writes a content-addressed
 bundle under `deploy/local-cp/.build/bundles/`. It builds no Docker image.
@@ -39,7 +49,8 @@ digests. Its `build_inputs` records the three artifact cache keys. Generated
 bundle. Keep generated bundles and env files unchanged.
 
 Startup installs from the bundled wheelhouse without a package registry. The
-runtime volume is keyed by the runtime-lock hash. The service mounts the
+runtime volume is keyed by the machine architecture and the runtime-lock hash.
+The service mounts the
 artifacts read-only, has a read-only root, temporary `/tmp`, no added Linux
 capabilities, a 2 GiB memory limit and a two-CPU limit.
 

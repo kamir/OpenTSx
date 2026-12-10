@@ -45,7 +45,9 @@ class FiniteComposeTests(unittest.TestCase):
         settings = json.loads(Path(__file__).with_name("settings.json").read_text())
         for key in ("python_image", "node_image"):
             self.assertRegex(settings[key], r"@sha256:[a-f0-9]{64}$")
-        self.assertIn("platform: " + settings["platform"], text)
+        self.assertIn(
+            "platform: ${OPENTSX_PLATFORM:?run the build command first}", text
+        )
         self.assertIn("${OPENTSX_PYTHON_IMAGE:?run the build command first}", text)
         self.assertIn("/artifacts:ro", text)
         self.assertIn("/entrypoint.sh:ro", text)

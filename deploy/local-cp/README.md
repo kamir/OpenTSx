@@ -17,11 +17,13 @@ modelling. Continue with the
 reviewed fits and score incoming episodes as Smart Topics.
 
 `settings.json` selects the external network, internal bootstrap addresses,
-tutorial topic prefix, pinned container images and loopback port. `workbench.py`
+tutorial topic prefix, pinned container images, default platform and loopback
+port. `workbench.py`
 builds content-addressed bundles and operates the Compose service. The
 native-wheel hashes in `requirements.lock` are generated from exact
-`requirements.in` versions; normal builds use the committed lock without
-regenerating it.
+`requirements.in` versions for `linux/amd64` and `linux/arm64`; normal builds
+use the committed lock without regenerating it. `--platform linux/amd64`
+builds and tests on an x86-64 host.
 
 The connected profile opens `http://127.0.0.1:18081/workbench`. It does not start
 or reconfigure CP brokers. Finite modelling accepts explicit browser samples

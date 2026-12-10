@@ -7,7 +7,8 @@ the exact built manifest, not an assumed upstream tag.
 
 You need Git, host Python 3.10 or newer, Docker Compose with `up --wait`, and
 the existing `cp-all-in-one-m4_default` Docker network. The profile uses pinned
-Linux ARM64 images for Python, Node and MLflow. It does not require host scientific
+multi-platform images for Python, Node and MLflow. It builds for Linux ARM64
+unless `--platform linux/amd64` is given. It does not require host scientific
 packages or host Node for building and testing. Build-time package registries
 and the pinned container images must be reachable or cached.
 
@@ -69,7 +70,8 @@ loopback. It uses the existing internal CP bootstrap addresses without changing
 broker listeners or credentials.
 
 Runtime installation uses the bundled wheelhouse without contacting a package
-registry. The runtime volume is keyed by the full numerical lock. The Compose
+registry. The runtime volume is keyed by the machine architecture and the full
+numerical lock. The Compose
 service has a read-only root, temporary `/tmp`, no added capabilities, a 2 GiB
 memory limit and a two-CPU limit. The internal MLflow service has a separate
 1 GiB memory limit and one CPU. Its database/artifacts and the Workbench's

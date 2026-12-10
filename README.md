@@ -253,7 +253,7 @@ identities before uploading the image. The image build uses the same verified
 Maven mirror, workload cache and download diagnostics as the Java CI jobs.
 
 You need Docker Compose and an existing Confluent Platform Docker cluster for
-the local CP profile. The profile uses pinned Linux ARM64 images, a React
+the local CP profile. The profile uses pinned multi-platform images, a React
 Workbench, the Python numerical service, MLflow and persistent lifecycle state.
 
 Follow the [local CP guide](docs/devguide/local-cp-workbench.md) for the source

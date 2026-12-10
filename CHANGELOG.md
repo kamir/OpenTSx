@@ -158,6 +158,13 @@ entries before 3.0.0 are grouped by date.
 
 ### Added
 
+- Workbench launcher (`deploy/local-cp/workbench.py`): `--platform linux/amd64` builds and tests the bundle on an
+  x86-64 host; the default stays `linux/arm64` from `settings.json`. The build records the platform in the generated
+  env file and both Compose files read it from there. The Python image pin is the multi-platform index of the
+  Python 3.12.15 image, `requirements.lock` holds the wheel hashes of both platforms and `lock` resolves both. The
+  runtime volume is keyed by the machine architecture and the runtime-lock hash, so one volume serves both
+  platforms. The finite profile was built, started and tested on an x86-64 Linux host; the connected profile was
+  not run on x86-64.
 - Shared execution assignment: optional `outputs` (D-T21) with `binding`, `topic`, `partitionCount`, `port` and
   `kind` (`sink` or `repartition`), in the schema, Java `ExecutionAssignments`, Rust `tsx-contracts` and 14 new
   shared vectors (91 in total). New refusal code `assignment.output`; a set refuses an output topic with two
