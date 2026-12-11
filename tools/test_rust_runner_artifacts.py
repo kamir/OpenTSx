@@ -427,7 +427,11 @@ class RustCiEvidenceTest(unittest.TestCase):
         self.assertIn("rust_runner_artifacts.py diagnostics", cross)
         self.assertIn("02aa270f183da276e5b5920b1dac44a63f1a49e55050ebde3aecc9eb82f93239", cross)
         self.assertIn("9e3cf73485edbd45905c8aadbc0fdf869c7ddc3848f0c898229f2680db52e44b", cross)
-        self.assertIn("9655f3e7e50af597e1b845822c47af9231f9f1bcb8c99e586db9da775d70c041", cross)
+        self.assertIn("f55e603fcebde493eab0b54acd1103df038e99399761e5ae1d9fa8f03c0db9ff", cross)
+        self.assertEqual(["https://snapshot.ubuntu.com/ubuntu/20261211T000000Z/pool/universe/q/qemu/"
+                          "qemu-user_8.2.2+ds-0ubuntu1.20_amd64.deb"],
+                         re.findall(r"https://\S+/qemu-user_\S+", cross),
+                         "the Ubuntu archive pool deletes a superseded revision; a dated snapshot keeps it")
 
     def test_workflow_requires_both_native_architectures_three_static_artifacts_and_emulated_evidence(self):
         self.assert_workflow(WORKFLOW.read_text())
@@ -443,6 +447,8 @@ class RustCiEvidenceTest(unittest.TestCase):
             "unbounded retention": ("retention-days: 7", "retention-days: 90"),
             "missing static check": ("rust_runner_artifacts.py inspect", "other.py inspect"),
             "unexecuted tests": ("cargo-zigbuild test --locked", "cargo-zigbuild test --locked --no-run"),
+            "emulator from the archive pool": ("https://snapshot.ubuntu.com/ubuntu/20261211T000000Z/pool/",
+                                               "https://archive.ubuntu.com/ubuntu/pool/"),
             "excluded native CPU": ("        include:\n          - runner: ubuntu-24.04",
                                     "        exclude:\n          - runner: ubuntu-24.04-arm\n"
                                     "        include:\n          - runner: ubuntu-24.04"),
