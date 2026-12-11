@@ -17,11 +17,16 @@ modelling. Continue with the
 reviewed fits and score incoming episodes as Smart Topics.
 
 `settings.json` selects the external network, internal bootstrap addresses,
-tutorial topic prefix, pinned container images and loopback port. `workbench.py`
-builds content-addressed bundles and operates the Compose service. The
-native-wheel hashes in `requirements.lock` are generated from exact
-`requirements.in` versions; normal builds use the committed lock without
-regenerating it.
+tutorial topic prefix, pinned container images and loopback port. It pins one
+Python image for each supported platform, `linux/amd64` and `linux/arm64`.
+`workbench.py` reads the platform from the Docker server, builds
+content-addressed bundles for it and operates the Compose service. Each
+platform has its own lock, `requirements.linux-amd64.lock` or
+`requirements.linux-arm64.lock`. Its native-wheel hashes are generated from
+exact `requirements.in` versions. `workbench.py lock` writes the lock of the
+Docker server platform; run it on each platform after changing
+`requirements.in`. Normal builds use the committed locks without regenerating
+them.
 
 The connected profile opens `http://127.0.0.1:18081/workbench`. It does not start
 or reconfigure CP brokers. Finite modelling accepts explicit browser samples

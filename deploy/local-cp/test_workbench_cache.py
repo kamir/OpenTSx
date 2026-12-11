@@ -32,7 +32,8 @@ class BuildCacheTests(unittest.TestCase):
             "workbench.py",
             "build_python.py",
             "entrypoint.sh",
-            "requirements.lock",
+            "requirements.linux-amd64.lock",
+            "requirements.linux-arm64.lock",
         ):
             shutil.copy2(original / name, self.local / name)
         shutil.copy2(self.api.ROOT / ".gitignore", self.root / ".gitignore")
@@ -57,7 +58,9 @@ class BuildCacheTests(unittest.TestCase):
             "network": "cp",
             "port": 18081,
         }
-        (self.local / "settings.json").write_text(json.dumps(self.settings))
+        stored = dict(self.settings, python_image={"linux/arm64": "python-fixture"})
+        del stored["platform"]
+        (self.local / "settings.json").write_text(json.dumps(stored))
         subprocess.run(["git", "init", "--quiet", str(self.root)], check=True)
         subprocess.run(["git", "add", "."], cwd=self.root, check=True)
         self.calls = []
@@ -77,6 +80,8 @@ class BuildCacheTests(unittest.TestCase):
             self.addCleanup(replacement.stop)
 
     def output(self, command):
+        if command[:2] == ["docker", "version"]:
+            return "linux/arm64"
         if command == ["git", "rev-parse", "HEAD"]:
             return self.revision
         if command == ["git", "show", "-s", "--format=%ct", "HEAD"]:
@@ -99,7 +104,7 @@ class BuildCacheTests(unittest.TestCase):
         if "download" in command:
             self.calls.append("deps")
             (stage / "wheels/dependency.whl").write_bytes(
-                (self.local / "requirements.lock").read_bytes()
+                self.api.lock_path(self.settings).read_bytes()
             )
         elif "/source/deploy/local-cp/build_python.py" in command:
             self.calls.append("wheel")
@@ -108,7 +113,7 @@ class BuildCacheTests(unittest.TestCase):
             ).read_bytes() + self.epoch.encode()
             (stage / "wheels/opentsx-fixture.whl").write_bytes(wheel)
             (stage / "runtime.lock").write_bytes(
-                (self.local / "requirements.lock").read_bytes() + wheel
+                self.api.lock_path(self.settings).read_bytes() + wheel
             )
             (stage / "python-build.json").write_text(
                 json.dumps(
@@ -205,8 +210,18 @@ class BuildCacheTests(unittest.TestCase):
 
     def test_lock_change_rebuilds_dependency_and_application_wheels(self):
         self.rebuild(
-            lambda: (self.local / "requirements.lock").write_text("changed-lock\n"),
+            lambda: (self.local / "requirements.linux-arm64.lock").write_text(
+                "changed-lock\n"
+            ),
             ["deps", "wheel"],
+        )
+
+    def test_lock_change_of_another_platform_rebuilds_nothing(self):
+        self.rebuild(
+            lambda: (self.local / "requirements.linux-amd64.lock").write_text(
+                "changed-lock\n"
+            ),
+            [],
         )
 
     def test_source_date_epoch_change_rebuilds_only_the_application_wheel(self):

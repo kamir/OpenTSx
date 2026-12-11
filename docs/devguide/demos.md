@@ -28,9 +28,9 @@ local analysis snapshot.
 Import a voltage episode, fit ARIMA(0,1,0), inspect the forecast and download
 the actual numerical result.
 
-- **Needs:** Git, Python 3.10 or newer, Docker with `linux/arm64` support and
-  Compose with `up --wait`. Recording also needs Node 24.22.2, Playwright
-  1.62.1 and Chromium.
+- **Needs:** Git, Python 3.10 or newer, a Docker server on `linux/amd64` or
+  `linux/arm64` and Compose with `up --wait`. Recording also needs Node
+  24.22.2, Playwright 1.62.1 and Chromium.
 - **Start:** Follow the [standalone analysis guide](standalone-analysis.md).
 - **Expected result:** Four forecasts equal 16 V within absolute tolerance
   `1e-8`. Two held-out folds give naive MAE 2.5.

@@ -42,7 +42,17 @@ class StandalonePackageSelectionTests(unittest.TestCase):
         )[0]
         self.assertIn("needs: ci-selection", package)
         self.assertIn("outputs.jobs)['standalone-analysis']", package)
-        self.assertIn("runs-on: ubuntu-24.04-arm", package)
+        self.assertIn("runs-on: ${{ matrix.runner }}", package)
+        self.assertEqual(
+            re.findall(r"- runner: (\S+)\n +arch: (\S+)\n", package),
+            [("ubuntu-24.04", "amd64"), ("ubuntu-24.04-arm", "arm64")],
+        )
+        self.assertIn(
+            "run: test \"$(docker version --format '{{.Server.Os}}/{{.Server.Arch}}')\""
+            " = \"linux/${{ matrix.arch }}\"\n",
+            package,
+        )
+        self.assertIn("name: standalone-analysis-linux-${{ matrix.arch }}\n", package)
         self.assertIn("--profile finite", package)
         self.assertIn("finite-smoke.mjs", package)
         self.assertIn("include-hidden-files: true", package)
