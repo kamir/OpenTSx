@@ -2,14 +2,15 @@
 
 Run and record the Workbench and finite numerical service in one isolated
 Compose service, verified with OpenTSx Python 1.0.0.
-The pinned package targets `linux/arm64`; these commands use Docker 29.3.0 and
-Compose 5.1.0.
+The pinned package runs on `linux/amd64` and `linux/arm64`. These commands use
+Docker 29.3.0 and Compose 5.1.0 on `linux/arm64`, and Docker 29.9.3 and
+Compose 5.7.1 on `linux/amd64`.
 
-You need Git, host Python 3.10 or newer, Docker with `linux/arm64` support and
-Compose with `up --wait`. Build registries and pinned images must be reachable
-or cached. Host Node and scientific Python packages are unnecessary for the
-build and ordinary startup. The profile uses its own network and requires no
-existing CP cluster, Kafka bootstrap or MLflow service.
+You need Git, host Python 3.10 or newer, a Docker server on `linux/amd64` or
+`linux/arm64` and Compose with `up --wait`. Build registries and pinned images
+must be reachable or cached. Host Node and scientific Python packages are
+unnecessary for the build and ordinary startup. The profile uses its own
+network and requires no existing CP cluster, Kafka bootstrap or MLflow service.
 
 ## Build a fixed source tree
 
@@ -32,11 +33,17 @@ wheels, builds the Python wheel and frontend, and writes a content-addressed
 bundle under `deploy/local-cp/.build/bundles/`. It builds no Docker image.
 Changing source during the build fails the build.
 
+The launcher reads the platform from the Docker server and builds for it. It
+uses the Python image that `deploy/local-cp/settings.json` pins for that
+platform and the committed `requirements.linux-amd64.lock` or
+`requirements.linux-arm64.lock`. `unsupported Docker platform` means that the
+Docker server reports another platform. The launcher then starts no container.
+
 The manifest records `profile: finite`, source revision and digest, dirty
 state, runtime-lock, wheel and frontend hashes, source date epoch and image
 digests. Its `build_inputs` records the three artifact cache keys. Generated
 `deploy/local-cp/.build/compose.finite.env` selects this
-bundle. Keep generated bundles and env files unchanged.
+bundle and its platform. Keep generated bundles and env files unchanged.
 
 Startup installs from the bundled wheelhouse without a package registry. The
 runtime volume is keyed by the runtime-lock hash. The service mounts the
@@ -57,7 +64,7 @@ after the producing command and input checks succeed.
 
 | Cache | Inputs that select its entry |
 | --- | --- |
-| `deps` | Python image, platform, recipe and dependency lock. |
+| `deps` | Platform, its Python image and dependency lock, and recipe. |
 | `wheel` | Dependency key, Python inputs and commit time. |
 | `frontend` | Node image, platform, recipe and frontend inputs. |
 
@@ -78,8 +85,9 @@ python3 deploy/local-cp/workbench.py build --profile finite
 
 The log reports `build cache deps: hit`, `build cache wheel: hit` and
 `build cache frontend: hit` for reused entries. A package source edit rebuilds
-the wheel; a frontend source edit rebuilds the frontend. Changing the locked
-dependencies rebuilds both dependency and application wheels. A new commit
+the wheel; a frontend source edit rebuilds the frontend. Changing the
+dependency lock of the build platform rebuilds both dependency and application
+wheels. The lock of the other platform is not an input. A new commit
 time rebuilds the application wheel even when only documentation changed.
 
 Each build assembles its entrypoint and manifest from the current checkout.
@@ -173,8 +181,9 @@ evidence without copying source files. No artificial delays are added.
 `recording.json` is published only after the numerical checks, capture and
 source comparisons pass. It records the revision, source and build hashes,
 runtime identity, browser tool versions and every evidence file's size and
-SHA-256. CI runs this same journey against a newly built package on an ARM64
-runner with no CP cluster and uploads the complete output directory.
+SHA-256. CI runs this same journey against a newly built package on native
+AMD64 and ARM64 runners with no CP cluster and uploads each complete output
+directory.
 
 ## Verify and replay the recording
 

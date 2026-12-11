@@ -7,7 +7,8 @@ the exact built manifest, not an assumed upstream tag.
 
 You need Git, host Python 3.10 or newer, Docker Compose with `up --wait`, and
 the existing `cp-all-in-one-m4_default` Docker network. The profile uses pinned
-Linux ARM64 images for Python, Node and MLflow. It does not require host scientific
+Linux images for Python, Node and MLflow on the platform of the Docker server,
+`linux/amd64` or `linux/arm64`. It does not require host scientific
 packages or host Node for building and testing. Build-time package registries
 and the pinned container images must be reachable or cached.
 

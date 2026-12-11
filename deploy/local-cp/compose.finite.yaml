@@ -1,7 +1,7 @@
 services:
   workbench:
     image: ${OPENTSX_PYTHON_IMAGE:?run the build command first}
-    platform: linux/arm64
+    platform: ${OPENTSX_WORKBENCH_PLATFORM:?run the build command first}
     entrypoint: ["/bin/sh", "/entrypoint.sh"]
     command:
       - serve-finite

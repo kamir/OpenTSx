@@ -158,6 +158,16 @@ entries before 3.0.0 are grouped by date.
 
 ### Added
 
+- The Workbench package in `deploy/local-cp` runs on `linux/amd64` as well as `linux/arm64`. `workbench.py` reads
+  the platform from the Docker server for `lock`, `build` and `test` and fails with `unsupported Docker platform`
+  for any other platform. `settings.json` has no `platform` key and pins one Python image per platform in
+  `python_image`. Each platform has its own lock: `requirements.lock` is now `requirements.linux-arm64.lock` with
+  unchanged content, `requirements.linux-amd64.lock` is new, and `lock` writes only the lock of the Docker server
+  platform. The build writes `OPENTSX_WORKBENCH_PLATFORM` to the generated env file and both Compose files take the
+  service platform from it. An env file of an earlier build needs a new `build` before `up`. The standalone analysis
+  CI job runs the browser acceptance on native AMD64 and ARM64 runners and uploads the artifacts
+  `standalone-analysis-linux-amd64` and `standalone-analysis-linux-arm64`.
+
 - Shared execution assignment: optional `outputs` (D-T21) with `binding`, `topic`, `partitionCount`, `port` and
   `kind` (`sink` or `repartition`), in the schema, Java `ExecutionAssignments`, Rust `tsx-contracts` and 14 new
   shared vectors (91 in total). New refusal code `assignment.output`; a set refuses an output topic with two

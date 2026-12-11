@@ -72,6 +72,23 @@ def source_digest():
     return digest.hexdigest()
 
 
+def select_platform(settings):
+    platform = output(
+        ["docker", "version", "--format", "{{.Server.Os}}/{{.Server.Arch}}"]
+    )
+    images = settings["python_image"]
+    if platform not in images:
+        raise RuntimeError(
+            f"unsupported Docker platform {platform!r}; "
+            f"supported: {', '.join(sorted(images))}"
+        )
+    return {**settings, "platform": platform, "python_image": images[platform]}
+
+
+def lock_path(settings):
+    return LOCAL / f"requirements.{settings['platform'].replace('/', '-')}.lock"
+
+
 def docker(settings, *args):
     return ["docker", "run", "--rm", "--platform", settings["platform"], *args]
 
@@ -118,7 +135,7 @@ def build_key(kind, settings, epoch):
     if kind == "deps":
         inputs.update(
             image=settings["python_image"],
-            lock=file_record(LOCAL / "requirements.lock"),
+            lock=file_record(lock_path(settings)),
         )
     elif kind == "wheel":
         inputs.update(
@@ -275,9 +292,7 @@ def lock(settings):
         entries.append(
             f"{metadata['Name']}=={metadata['Version']} --hash=sha256:{hashlib.sha256(wheel.read_bytes()).hexdigest()}"
         )
-    (LOCAL / "requirements.lock").write_text(
-        "\n".join(sorted(entries, key=str.lower)) + "\n"
-    )
+    lock_path(settings).write_text("\n".join(sorted(entries, key=str.lower)) + "\n")
 
 
 def node(settings, target, test=False):
@@ -354,7 +369,7 @@ def build(settings, profile="connected"):
                 "--dest",
                 "/out/wheels",
                 "-r",
-                "/source/deploy/local-cp/requirements.lock",
+                f"/source/deploy/local-cp/{lock_path(settings).name}",
             )
         ),
         lambda: [stage / "wheels"],
@@ -376,6 +391,7 @@ def build(settings, profile="connected"):
                 settings["python_image"],
                 "python",
                 "/source/deploy/local-cp/build_python.py",
+                lock_path(settings).name,
             )
         ),
         lambda: [
@@ -428,6 +444,7 @@ def build(settings, profile="connected"):
     env = {
         "OPENTSX_BUNDLE": str(bundle),
         "OPENTSX_PYTHON_IMAGE": settings["python_image"],
+        "OPENTSX_WORKBENCH_PLATFORM": settings["platform"],
         "OPENTSX_WORKBENCH_PORT": settings["port"],
     }
     if profile == "connected":
@@ -494,9 +511,9 @@ def main(argv=None):
         "compose.finite.env" if args.profile == "finite" else "compose.env"
     )
     if args.command == "lock":
-        lock(settings)
+        lock(select_platform(settings))
     elif args.command == "build":
-        build(settings, args.profile)
+        build(select_platform(settings), args.profile)
     elif args.command == "test":
         if not env_file.exists():
             parser.error("build the bundle before running tests")
@@ -505,6 +522,7 @@ def main(argv=None):
         manifest = json.loads((bundle / "manifest.json").read_text())
         if manifest["source_sha256"] != source_digest():
             parser.error("source differs from the built bundle; run build before test")
+        settings = select_platform(settings)
         epoch = output(["git", "show", "-s", "--format=%ct", "HEAD"])
         keys = {
             kind: build_key(kind, settings, epoch)

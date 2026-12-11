@@ -28,8 +28,19 @@ class RecordingProvenanceTests(unittest.TestCase):
         self.version.write_text(
             '__version__ = "1.2.3"\nraise RuntimeError("must not import")\n'
         )
-        self.settings = {"python_image": "python-fixture", "node_image": "node-fixture"}
-        (self.local / "settings.json").write_text(json.dumps(self.settings))
+        self.settings = {
+            "python_image": "python-fixture",
+            "node_image": "node-fixture",
+            "platform": "linux/amd64",
+        }
+        (self.local / "settings.json").write_text(
+            json.dumps(
+                {
+                    "python_image": {"linux/amd64": "python-fixture"},
+                    "node_image": "node-fixture",
+                }
+            )
+        )
         self.revision = "a" * 40
         self.source = "b" * 64
         self.epoch = "1790000000"
@@ -57,6 +68,8 @@ class RecordingProvenanceTests(unittest.TestCase):
         self.commands.append(argv)
         if self.git_failure is not None:
             raise self.git_failure
+        if argv[:2] == ["docker", "version"]:
+            return "linux/amd64"
         if argv[1] == "status":
             return self.status
         if argv[1] == "check-ignore":

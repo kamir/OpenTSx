@@ -31,7 +31,9 @@ def provenance(output):
     epoch = workbench.output(["git", "show", "-s", "--format=%ct", "HEAD"])
     if not re.fullmatch(r"[0-9]+", epoch):
         raise ValueError("Git did not return a source date epoch")
-    settings = json.loads((workbench.LOCAL / "settings.json").read_text())
+    settings = workbench.select_platform(
+        json.loads((workbench.LOCAL / "settings.json").read_text())
+    )
     keys = {
         kind: workbench.build_key(kind, settings, epoch)
         for kind in ("deps", "wheel", "frontend")

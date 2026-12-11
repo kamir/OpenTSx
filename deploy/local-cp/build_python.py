@@ -13,6 +13,7 @@ from email.parser import BytesParser
 from workbench import PYTHON_EXCLUDES
 
 source, output = Path("/source"), Path("/out")
+requirements = source / "deploy/local-cp" / sys.argv[1]
 subprocess.run(
     [
         sys.executable,
@@ -24,7 +25,7 @@ subprocess.run(
         "/out/wheels",
         "--require-hashes",
         "-r",
-        "/source/deploy/local-cp/requirements.lock",
+        str(requirements),
     ],
     check=True,
 )
@@ -48,7 +49,7 @@ subprocess.run(
     check=True,
 )
 wheel = next((output / "wheels").glob("opentsx-*.whl"))
-lock = (source / "deploy/local-cp/requirements.lock").read_text()
+lock = requirements.read_text()
 with zipfile.ZipFile(wheel) as archive:
     metadata = BytesParser().parsebytes(
         archive.read(

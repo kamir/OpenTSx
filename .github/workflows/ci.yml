@@ -1164,11 +1164,19 @@ jobs:
           if-no-files-found: error
 
   standalone-analysis:
-    name: Standalone analysis package
+    name: Standalone analysis package linux/${{ matrix.arch }}
     needs: ci-selection
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || (needs.ci-selection.result == 'success' && fromJSON(needs.ci-selection.outputs.jobs)['standalone-analysis'])) }}
-    runs-on: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -1177,6 +1185,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: opentsx-saas-frontend/.nvmrc
+      - name: Require the native Docker platform
+        run: test "$(docker version --format '{{.Server.Os}}/{{.Server.Arch}}')" = "linux/${{ matrix.arch }}"
       - name: Test package controls and browser acceptance guards
         run: python3 -m unittest discover -s deploy/local-cp -p 'test_*.py' -v
       - name: Install the pinned browser runtime
@@ -1199,7 +1209,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: standalone-analysis
+          name: standalone-analysis-linux-${{ matrix.arch }}
           include-hidden-files: true
           path: |
             target/standalone-analysis/
