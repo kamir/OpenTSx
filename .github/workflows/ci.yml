@@ -174,8 +174,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          curl --fail --location --retry 5 --retry-all-errors --retry-delay 5 --output "$RUNNER_TEMP/qemu-user.deb" https://archive.ubuntu.com/ubuntu/pool/universe/q/qemu/qemu-user_8.2.2+ds-0ubuntu1.18_amd64.deb
-          printf '%s  %s\n' '9655f3e7e50af597e1b845822c47af9231f9f1bcb8c99e586db9da775d70c041' "$RUNNER_TEMP/qemu-user.deb" | sha256sum --check
+          curl --fail --location --retry 5 --retry-all-errors --retry-delay 5 --output "$RUNNER_TEMP/qemu-user.deb" https://snapshot.ubuntu.com/ubuntu/20261211T000000Z/pool/universe/q/qemu/qemu-user_8.2.2+ds-0ubuntu1.20_amd64.deb
+          printf '%s  %s\n' 'f55e603fcebde493eab0b54acd1103df038e99399761e5ae1d9fa8f03c0db9ff' "$RUNNER_TEMP/qemu-user.deb" | sha256sum --check
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends "$RUNNER_TEMP/qemu-user.deb"
       - name: Build and inspect the static executable

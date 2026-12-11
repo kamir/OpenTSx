@@ -680,6 +680,12 @@ entries before 3.0.0 are grouped by date.
 
 ### Fixed
 
+- The CI jobs "Rust static aarch64-unknown-linux-musl" and "Rust static armv7-unknown-linux-musleabihf" install
+  `qemu-user` 1:8.2.2+ds-0ubuntu1.20 from the Ubuntu snapshot service at `20261211T000000Z` and check its SHA-256.
+  The Ubuntu archive pool deleted the pinned revision 1:8.2.2+ds-0ubuntu1.18 on 2026-12-04, one day after revision
+  1:8.2.2+ds-0ubuntu1.20 replaced it in `noble-updates`, and the download failed with HTTP 404. A snapshot keeps a
+  superseded revision. The service intends to keep each snapshot available for at least two years.
+  `tools/test_rust_runner_artifacts.py` fails when the job reads the package from the archive pool.
 - The run hash of `opentsx-twin` is the same on every conforming JVM. Code whose values reach the hash called
   `Math.sin`, `cos` and `pow`, whose results may differ between JVMs in the last bit: with `-XX:-UseLibmIntrinsic` all
   48 Studio runs gave other run hashes on the same JVM, and a house plan calibrated on bills got another run id.
