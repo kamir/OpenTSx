@@ -6,7 +6,7 @@
   "description": "OpenTSx SaaS Platform - React Frontend with Visual Flow Builder",
   "dependencies": {
     "@tanstack/react-query": "^5.108.0",
-    "axios": "^1.21.1",
+    "axios": "^1.22.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-router-dom": "^7.18.5",
